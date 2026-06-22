@@ -1,0 +1,13 @@
+# dependencies / build artifacts
+node_modules/
+dist/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# raw, unprocessed source asset pack (processed assets live in /assets)
+_assets_raw/

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a1830" />
+  <meta name="description" content="CardBluff — a fast, beautiful online card showdown. Match colours and numbers, drop wilds, call the bluff, and empty your hand before three AI rivals." />
+  <title>CardBluff — The Ultimate Card Showdown</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="loader">
+    <div class="loader-inner">
+      <div class="loader-logo"><span>CARD</span><span class="bluff">BLUFF</span></div>
+      <div class="loader-sub">The Ultimate Card Showdown</div>
+      <div class="loader-track"><div id="loaderBar"></div></div>
+      <div id="loaderPct">0%</div>
+    </div>
+  </div>
+
+  <div id="rotate">
+    <div class="rotate-inner">
+      <div class="rotate-icon">⟳📱</div>
+      <p>Rotate your device</p>
+      <span>CardBluff plays best in landscape</span>
+    </div>
+  </div>
+
+  <noscript>
+    <p style="color:#fff;font-family:sans-serif;text-align:center;margin-top:40vh">
+      CardBluff needs JavaScript enabled to play.
+    </p>
+  </noscript>
+
+  <!-- engine -->
+  <script src="js/core/util.js"></script>
+  <script src="js/core/audio.js"></script>
+  <script src="js/core/engine.js"></script>
+  <!-- game logic -->
+  <script src="js/game/game-core.js"></script>
+  <!-- rendering -->
+  <script src="js/render/draw.js"></script>
+  <script src="js/render/scenes.js"></script>
+  <!-- boot -->
+  <script src="js/main.js"></script>
+</body>
+</html>
