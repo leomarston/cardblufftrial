@@ -59,7 +59,7 @@
 
     startGame() {
       CB.Audio.play('click');
-      CB.Engine.setScene(GameScene);
+      CB.Engine.setScene(IntroScene);
     },
 
     update(dt, W, H) {
@@ -274,12 +274,9 @@
       this.shake = { x: 0, y: 0, mag: 0 }; this.dirSpin = 0;
       CB.Audio.startMusic();
       CB.Core.setRandom(() => CB.RNG.next());
-      // build game
-      const names = ['You'];
-      const pool = CB.RNG.shuffle(['Mia', 'Leo', 'Zoe', 'Max', 'Ivy', 'Kai', 'Nia', 'Ace', 'Rex', 'Lux', 'Sky', 'Jet']);
-      const avatars = CB.RNG.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].filter((a) => a !== CB.App.avatar));
-      const defs = [{ name: 'You', isHuman: true, avatar: CB.App.avatar, level: CB.App.difficulty }];
-      for (let i = 0; i < 3; i++) defs.push({ name: pool[i], avatar: avatars[i], level: CB.App.difficulty });
+      // use the match prepared by the intro screen, or generate a fresh one
+      let defs = CB.App.match; CB.App.match = null;
+      if (!defs || defs.length !== 4) defs = buildMatchDefs();
       this.game = new CB.Core.Game({ rules: { stacking: CB.App.stacking } });
       this.game.setupPlayers(defs);
       this.game.deal(7);
@@ -300,36 +297,52 @@
     exit() { this.alive = false; },
 
     onResize(W, H) {
-      const cardH = clamp(Math.min(H * 0.225, W * 0.135), 78, 165);
+      const cardH = clamp(Math.min(H * 0.205, W * 0.118), 66, 150);
       const cardW = cardH * D.CARD_AR;
-      const cx = W / 2, cy = H * 0.5;
-      const r = clamp(Math.min(W, H) * 0.052, 26, 52);
+      const cx = W / 2, cy = H * 0.52;
+      const r = clamp(Math.min(W, H) * 0.044, 22, 44);   // player avatar radius
+      const ro = r * 0.86;                                 // opponent avatar radius
+      const LC = clamp(W * 0.13, 92, 150);                // left reserve  (player avatar)
+      const RC = clamp(W * 0.14, 118, 170);               // right reserve (action buttons)
+      const handCenter = (LC + (W - RC)) / 2;
+      const handFan = clamp(Math.min(720, (W - RC - LC) - cardW - 24), 170, 1000);
+      const oppY = H * 0.255;                             // opponent hand-fan centre
+      const oppTop = ro + 14;                             // opponent avatar centre
+      const oppFan = Math.min(W * 0.235, 250);
       this.geo = {
         cardH, cardW, cx, cy,
         seats: [
-          { cx: cx, cy: H - cardH * 0.62 - 6, scale: 1.0, faceUp: true, fanW: Math.min(W * 0.72, 720), av: { x: clamp(W * 0.08, 60, 130), y: H - r - 16, r } },
-          { cx: W * 0.205, cy: H * 0.20, scale: 0.62, faceUp: false, fanW: Math.min(W * 0.26, 240), av: { x: clamp(W * 0.06, 44, 90), y: H * 0.135, r } },
-          { cx: W * 0.5, cy: H * 0.135, scale: 0.62, faceUp: false, fanW: Math.min(W * 0.30, 300), av: { x: W * 0.5, y: H * 0.045 + r * 0.2, r } },
-          { cx: W * 0.795, cy: H * 0.20, scale: 0.62, faceUp: false, fanW: Math.min(W * 0.26, 240), av: { x: clamp(W * 0.94, W - 90, W - 44), y: H * 0.135, r } },
+          { cx: handCenter, cy: H - cardH * 0.60 - 10, scale: 1.0, faceUp: true, fanW: handFan,
+            av: { x: clamp(LC * 0.5, 52, 92), y: H - r * 1.7 - 12, r } },
+          { cx: W * 0.18, cy: oppY, scale: 0.5, faceUp: false, fanW: oppFan, av: { x: W * 0.18, y: oppTop, r: ro } },
+          { cx: W * 0.50, cy: oppY, scale: 0.5, faceUp: false, fanW: oppFan, av: { x: W * 0.50, y: oppTop, r: ro } },
+          { cx: W * 0.82, cy: oppY, scale: 0.5, faceUp: false, fanW: oppFan, av: { x: W * 0.82, y: oppTop, r: ro } },
         ],
-        draw: { x: cx - cardW * 0.72, y: cy },
-        discard: { x: cx + cardW * 0.72, y: cy },
+        draw: { x: cx - cardW * 0.80, y: cy },
+        discard: { x: cx + cardW * 0.80, y: cy },
       };
-      // position buttons
-      this.buttons.menu.x = 36; this.buttons.menu.y = 34;
-      this.buttons.sound.x = W - 36; this.buttons.sound.y = 34;
-      this.buttons.draw.x = W - 100; this.buttons.draw.y = H - cardH * 0.62 - 6;
-      this.buttons.bluff.x = W - 100; this.buttons.bluff.y = H - cardH * 0.62 - 74;
-      this.buttons.pass.x = W - 100; this.buttons.pass.y = H - cardH * 0.62 - 74;
-      this.buttons.again.x = cx; this.buttons.again.y = cy + 60;
-      this.buttons.toMenu.x = cx; this.buttons.toMenu.y = cy + 146;
+      // top-corner HUD buttons
+      this.buttons.menu.x = 34; this.buttons.menu.y = 34;
+      this.buttons.sound.x = W - 34; this.buttons.sound.y = 34;
+      // right-hand action column
+      const colX = W - RC * 0.5;
+      const baseY = this.geo.seats[0].cy;
+      for (const k of ['draw', 'bluff', 'pass']) this.buttons[k].w = Math.min(140, RC - 16);
+      this.buttons.draw.x = colX; this.buttons.draw.y = baseY;
+      this.buttons.pass.x = colX; this.buttons.pass.y = baseY;          // shown only when DRAW is hidden
+      this.buttons.bluff.x = colX; this.buttons.bluff.y = baseY - 76;   // stacked above
+      // result buttons sit below the result panel
+      const rph = 300, rpy = H / 2 - rph / 2 - 30;
+      this._resultGeo = { ph: rph, py: rpy };
+      this.buttons.again.x = cx; this.buttons.again.y = rpy + rph + 46;
+      this.buttons.toMenu.x = cx; this.buttons.toMenu.y = rpy + rph + 118;
       if (!this.busy) this.relayout(0);
     },
 
     /* ---------------------- sprite + layout helpers -------------------- */
     spriteFor(card) {
       if (this.sp[card.id]) return this.sp[card.id];
-      const s = { card, x: this.geo.draw.x, y: this.geo.draw.y, rot: 0, scale: this.geo.cardH ? 1 : 1, faceUp: false, glow: 0, glowColor: null, lift: 0, hover: false, sx: 1 };
+      const s = { card, x: this.geo.draw.x, y: this.geo.draw.y, rot: 0, scale: 1, faceUp: false, glow: 0, glowColor: null, lift: 0, hover: false, sx: 1, flying: false };
       this.sp[card.id] = s; return s;
     },
 
@@ -390,6 +403,7 @@
       const arcH = opt.arc || 0;
       const flip = opt.flipTo != null && opt.flipTo !== sp.faceUp;
       const o = { p: 0 };
+      sp.flying = true; // render above all other cards while in motion
       await animate(o, { p: 1 }, dur, {
         ease: opt.ease || E.inOutCubic,
         onUpdate: (e) => {
@@ -399,7 +413,7 @@
           sp.scale = lerp(ss, tscale, e);
           if (flip) { sp.sx = Math.abs(Math.cos(e * Math.PI)); if (e >= 0.5 && sp.faceUp !== opt.flipTo) sp.faceUp = opt.flipTo; }
         },
-        onComplete: () => { sp.sx = 1; if (flip) sp.faceUp = opt.flipTo; },
+        onComplete: () => { sp.sx = 1; sp.flying = false; if (flip) sp.faceUp = opt.flipTo; },
       });
     },
 
@@ -833,9 +847,9 @@
       // draw pile (stack of backs) - render under flying sprites
       this.renderDrawPile(ctx);
 
-      // collect renderable sprites
-      const list = [];
-      for (const id in this.sp) list.push(this.sp[id]);
+      // collect renderable sprites; in-flight cards are drawn last (on top)
+      const list = []; const flying = [];
+      for (const id in this.sp) { const s = this.sp[id]; if (s.flying) flying.push(s); else list.push(s); }
       // order: hands by seat then discard on top
       list.sort((a, b) => {
         const oa = a.owner === 'discard' ? 100 : a.owner; const ob = b.owner === 'discard' ? 100 : b.owner;
@@ -847,8 +861,10 @@
         if (sp.owner === 'discard') continue; // discard drawn separately for proper stacking
         D.drawCardSprite(ctx, sp, cw, chh);
       }
-      // discard pile last few
-      for (const sp of this.discardSprites) D.drawCardSprite(ctx, sp, cw, chh);
+      // discard pile (settled cards)
+      for (const sp of this.discardSprites) { if (!sp.flying) D.drawCardSprite(ctx, sp, cw, chh); }
+      // any card currently in motion sits above everything on the table
+      for (const sp of flying) D.drawCardSprite(ctx, sp, cw, chh);
 
       // avatars
       this.renderAvatars(ctx);
@@ -882,12 +898,22 @@
         grd.addColorStop(0, CB.rgba(Colors[c], 0.45)); grd.addColorStop(1, CB.rgba(Colors[c], 0));
         ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(G.discard.x, G.discard.y, rad, 0, TAU); ctx.fill();
         ctx.restore();
+        // current-colour chip below the discard pile
+        const ly = G.discard.y + G.cardH * 0.66, lh = 26, lw = 96;
+        ctx.save();
+        ctx.fillStyle = 'rgba(8,18,33,0.8)';
+        D.roundRectPath(ctx, G.discard.x - lw / 2, ly - lh / 2, lw, lh, lh / 2); ctx.fill();
+        ctx.fillStyle = Colors[c]; ctx.beginPath(); ctx.arc(G.discard.x - lw / 2 + 16, ly, 8, 0, TAU); ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke();
+        ctx.fillStyle = '#eaf2ff'; ctx.font = '700 13px Fredoka, Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.fillText(c.toUpperCase(), G.discard.x - lw / 2 + 30, ly + 1);
+        ctx.restore();
       }
       // direction ring with arrows
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(this.dirSpin || 0);
-      const R = G.cardH * 1.05;
+      const R = G.cardH * 0.95;
       ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
       for (let a = 0; a < 4; a++) {
         const a0 = a * Math.PI / 2 + 0.25, a1 = a0 + Math.PI / 2 - 0.5;
@@ -948,24 +974,16 @@
 
     renderHUD(ctx, W, H) {
       this.buttons.menu.draw(ctx); this.buttons.sound.draw(ctx);
-      // current color pill top-center
-      const c = this.activeColorView || this.game.activeColor;
-      if (c && !this.result) {
-        const px = W / 2, py = 30;
-        ctx.save();
-        const pillW = 150, pillH = 38;
-        D.panel(ctx, px - pillW / 2, py - pillH / 2, pillW, pillH, 19, 0.85);
-        ctx.fillStyle = Colors[c]; ctx.beginPath(); ctx.arc(px - pillW / 2 + 22, py, 11, 0, TAU); ctx.fill();
-        ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke();
-        ctx.fillStyle = '#eaf2ff'; ctx.font = '700 16px Fredoka, Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        ctx.fillText(c.toUpperCase(), px - pillW / 2 + 42, py + 1);
-        ctx.restore();
-      }
-      // turn banner
+      // turn banner — centred just above the player's hand
       if (!this.result && !this.busy && this.human) {
-        ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '800 18px Fredoka, Arial'; ctx.textAlign = 'center';
+        const bx = this.geo.seats[0].cx, by = this.geo.seats[0].cy - this.geo.cardH * 0.96;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
         const a = 0.7 + 0.3 * Math.sin(this.t * 4);
-        ctx.globalAlpha = a; ctx.fillText('YOUR TURN', W / 2, H - this.geo.cardH * 1.32); ctx.globalAlpha = 1;
+        ctx.save(); ctx.globalAlpha = a;
+        ctx.font = '800 18px Fredoka, Arial';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.strokeText('YOUR TURN', bx, by);
+        ctx.fillStyle = '#ffe27a'; ctx.fillText('YOUR TURN', bx, by);
+        ctx.restore();
       }
       // human action buttons
       this.buttons.draw.draw(ctx);
@@ -990,22 +1008,26 @@
     },
 
     renderResult(ctx, W, H) {
-      ctx.fillStyle = 'rgba(4,10,20,0.72)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(4,10,20,0.74)'; ctx.fillRect(0, 0, W, H);
       const win = this.result.winner; const isYou = win === 0;
       const s = this.result.panelS;
-      const pw = clamp(W * 0.7, 300, 520), ph = 320;
-      const px = W / 2 - pw / 2, py = H / 2 - ph / 2 - 20;
+      const ph = (this._resultGeo && this._resultGeo.ph) || 300;
+      const py = (this._resultGeo && this._resultGeo.py) || (H / 2 - ph / 2 - 30);
+      const pw = clamp(W * 0.7, 300, 520);
+      const px = W / 2 - pw / 2;
       ctx.save(); ctx.translate(W / 2, py + ph / 2); ctx.scale(s, s); ctx.translate(-W / 2, -(py + ph / 2));
       D.panel(ctx, px, py, pw, ph, 24);
-      // avatar
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffd75a'; ctx.font = '700 16px Fredoka, Arial';
+      ctx.fillText('🏆  ROUND OVER', W / 2, py + 40);
       const p = this.game.players[win];
-      D.avatarPod(ctx, { x: W / 2, y: py + 86, r: 48, img: CB.Assets.get('avatar_' + p.avatar), active: true, pulse: this.t });
+      D.avatarPod(ctx, { x: W / 2, y: py + 108, r: 46, img: CB.Assets.get('avatar_' + p.avatar), active: true, pulse: this.t, name: p.name });
       ctx.textAlign = 'center';
       ctx.fillStyle = isYou ? '#ffd75a' : '#ff8f8f';
       ctx.font = '900 40px Fredoka, Arial Black, Arial';
-      ctx.fillText(isYou ? 'YOU WIN!' : 'YOU LOSE', W / 2, py + 176);
-      ctx.fillStyle = '#dfe9f7'; ctx.font = '600 19px Fredoka, Arial';
-      ctx.fillText(isYou ? 'You emptied your hand first!' : (p.name + ' emptied their hand first.'), W / 2, py + 210);
+      ctx.fillText(isYou ? 'YOU WIN!' : 'YOU LOSE', W / 2, py + 218);
+      ctx.fillStyle = '#dfe9f7'; ctx.font = '600 17px Fredoka, Arial';
+      ctx.fillText(isYou ? 'You emptied your hand first!' : (p.name + ' emptied their hand first.'), W / 2, py + 252);
       ctx.restore();
       this.buttons.again.draw(ctx);
       this.buttons.toMenu.draw(ctx);
@@ -1052,6 +1074,119 @@
     },
   };
 
+  /* ======================================================================
+   *  INTRO / MATCH-SETUP SCENE  (shown after PLAY, before the game)
+   *  Top half: who is playing (you vs the 3 AI rivals). Bottom half: rules.
+   * ==================================================================== */
+  const BOT_NAMES = ['Mia', 'Leo', 'Zoe', 'Max', 'Ivy', 'Kai', 'Nia', 'Ace', 'Rex', 'Lux', 'Sky', 'Jet'];
+  function buildMatchDefs() {
+    const pool = CB.RNG.shuffle(BOT_NAMES.slice());
+    const avatars = CB.RNG.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].filter((a) => a !== CB.App.avatar));
+    const defs = [{ name: 'You', isHuman: true, avatar: CB.App.avatar, level: CB.App.difficulty }];
+    for (let i = 0; i < 3; i++) defs.push({ name: pool[i], avatar: avatars[i], level: CB.App.difficulty });
+    return defs;
+  }
+
+  const IntroScene = {
+    t: 0, s: 0, defs: null, buttons: {},
+    enter(W, H) {
+      this.t = 0; this.s = 0;
+      CB.Audio.startMusic();
+      this.defs = buildMatchDefs();
+      CB.App.match = this.defs; // GameScene will consume this exact line-up
+      this.buttons.start = new D.Button({ label: '▶  START MATCH', color: '#22a657', w: 300, h: 74, onClick: () => { CB.Audio.play('click'); CB.Engine.setScene(GameScene); } });
+      this.buttons.back = new D.Button({ label: '‹ BACK', color: '#1c3b63', w: 120, h: 48, radius: 14, onClick: () => { CB.Audio.play('click'); CB.App.match = null; CB.Engine.setScene(MenuScene); } });
+      animate(this, { s: 1 }, 0.5, { ease: E.outBack });
+      this.onResize(W, H);
+    },
+    exit() {},
+    onResize(W, H) {
+      this.buttons.start.x = W / 2; this.buttons.start.y = H - 56;
+      this.buttons.back.x = 74; this.buttons.back.y = 42;
+    },
+    update(dt, W, H) {
+      this.t += dt;
+      for (const k in this.buttons) { const b = this.buttons[k]; b.update(dt, b.hit(CB.Input.x, CB.Input.y)); }
+      if (CB.RNG.chance(dt * 0.7)) CB.Engine.fxBack.spawn({ x: CB.RNG.range(0, W), y: H + 10, vy: -CB.RNG.range(8, 22), life: CB.RNG.range(4, 8), size: CB.RNG.range(1.5, 4), color: 'rgba(180,220,255,0.22)', fade: true, drag: 1 });
+    },
+    render(ctx, W, H) {
+      const g = ctx.createRadialGradient(W / 2, H * 0.4, 60, W / 2, H * 0.5, Math.max(W, H) * 0.85);
+      g.addColorStop(0, '#143a5a'); g.addColorStop(0.6, '#0c2236'); g.addColorStop(1, '#050d18');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      CB.Engine.fxBack.render(ctx);
+
+      // ---- title ----
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#ffd75a'; ctx.font = '800 ' + clamp(W * 0.035, 22, 38) + 'px Fredoka, Arial';
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 10;
+      ctx.fillText('GET READY', W / 2, H * 0.10); ctx.restore();
+
+      // ---- TOP HALF: the line-up ----
+      const topY = H * 0.30;
+      const Rp = clamp(Math.min(W, H) * 0.085, 40, 80) * (0.6 + 0.4 * this.s);
+      const Ro = Rp * 0.6;
+      const you = this.defs[0];
+      // you (left)
+      const youX = W * 0.26;
+      D.avatarPod(ctx, { x: youX, y: topY, r: Rp, img: CB.Assets.get('avatar_' + you.avatar), active: true, pulse: this.t, name: 'YOU' });
+      ctx.fillStyle = '#9fe0ff'; ctx.font = '600 ' + clamp(W * 0.016, 12, 17) + 'px Fredoka, Arial'; ctx.textAlign = 'center';
+      ctx.fillText(['Easy', 'Normal', 'Hard'][CB.App.difficulty] + ' difficulty', youX, topY + Rp + 44);
+      // VS
+      ctx.fillStyle = '#ff5a5a'; ctx.font = '900 ' + clamp(W * 0.05, 30, 64) + 'px Fredoka, Arial Black, Arial';
+      ctx.save(); ctx.translate(W * 0.5, topY + 8); ctx.scale(this.s, this.s);
+      ctx.shadowColor = 'rgba(255,80,80,0.5)'; ctx.shadowBlur = 18; ctx.fillText('VS', 0, 0); ctx.restore();
+      // 3 opponents (right)
+      const oppCx = W * 0.74, gap = Ro * 2.5;
+      for (let i = 0; i < 3; i++) {
+        const x = oppCx + (i - 1) * gap;
+        const p = this.defs[i + 1];
+        D.avatarPod(ctx, { x, y: topY, r: Ro, img: CB.Assets.get('avatar_' + p.avatar), active: false, pulse: this.t, name: p.name });
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '600 ' + clamp(W * 0.015, 11, 16) + 'px Fredoka, Arial';
+      ctx.fillText('3 AI rivals', oppCx, topY + Ro + 46);
+
+      // ---- divider ----
+      const dy = H * 0.485;
+      const grdL = ctx.createLinearGradient(W * 0.1, 0, W * 0.9, 0);
+      grdL.addColorStop(0, 'rgba(255,255,255,0)'); grdL.addColorStop(0.5, 'rgba(255,255,255,0.35)'); grdL.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grdL; ctx.fillRect(W * 0.1, dy, W * 0.8, 2);
+
+      // ---- BOTTOM HALF: rules ----
+      ctx.fillStyle = '#7fd0ff'; ctx.font = '800 ' + clamp(W * 0.026, 18, 28) + 'px Fredoka, Arial'; ctx.textAlign = 'center';
+      ctx.fillText('HOW TO PLAY', W / 2, dy + 40);
+      const rules = [
+        ['Match', 'Play a card with the same colour, number or symbol as the pile.'],
+        ['Wild / +4', 'Play anytime, then choose the next colour.'],
+        ['+2 · +4 · Skip', 'The next player draws cards and/or loses their turn.'],
+        ['Reverse', 'Flips the direction of play around the table.'],
+        ['BLUFF!', 'On your last card, hit BLUFF in time — or get caught for +2.'],
+        ['Goal', 'Be the first to empty your hand to win the round!'],
+      ];
+      const colX = W * 0.18, valX = W * 0.40;
+      let yy = dy + 80; const lh = clamp((H * 0.5 - 96) / rules.length, 26, 46);
+      ctx.textBaseline = 'middle';
+      for (const [k, v] of rules) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#ffd75a'; ctx.font = '800 ' + clamp(W * 0.0175, 13, 19) + 'px Fredoka, Arial';
+        ctx.fillText(k, colX, yy);
+        ctx.fillStyle = '#dfe9f7'; ctx.font = '500 ' + clamp(W * 0.0165, 12, 18) + 'px Fredoka, Arial';
+        ctx.fillText(v, valX, yy);
+        yy += lh;
+      }
+      ctx.textBaseline = 'alphabetic';
+
+      this.buttons.start.draw(ctx);
+      this.buttons.back.draw(ctx);
+      // gentle glow on start
+      const b = this.buttons.start, pz = 0.5 + 0.5 * Math.sin(this.t * 4);
+      ctx.save(); ctx.globalAlpha = 0.35 * pz; ctx.strokeStyle = '#3ee07a'; ctx.lineWidth = 3;
+      D.roundRectPath(ctx, b.x - b.w / 2 - 5, b.y - b.h / 2 - 5, b.w + 10, b.h + 10, 22); ctx.stroke(); ctx.restore();
+    },
+    onPointerDown(x, y) { for (const k in this.buttons) if (this.buttons[k].hit(x, y)) this.buttons[k]._down = true; },
+    onPointerUp(x, y) { for (const k in this.buttons) { const b = this.buttons[k]; if (b._down) { b._down = false; if (b.hit(x, y) && b.onClick) b.onClick(); } } },
+  };
+
   CB.MenuScene = MenuScene;
+  CB.IntroScene = IntroScene;
   CB.GameScene = GameScene;
 })(typeof window !== 'undefined' ? window : globalThis);
