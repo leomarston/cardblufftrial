@@ -51,8 +51,8 @@
 
     onResize(W, H) {
       const cx = W / 2;
-      this.buttons.play.x = cx; this.buttons.play.y = H * 0.62;
-      this.buttons.help.x = cx; this.buttons.help.y = H * 0.62 + 92;
+      this.buttons.play.x = cx; this.buttons.play.y = H * 0.58;
+      this.buttons.help.x = cx; this.buttons.help.y = H * 0.58 + 88;
       this.buttons.sound.x = W - 50; this.buttons.sound.y = 50;
       this.buttons.music.x = W - 116; this.buttons.music.y = 50;
     },
@@ -122,70 +122,19 @@
       ctx.fillText('The Ultimate Card Showdown', 0, big * 0.62);
       ctx.restore();
 
-      // avatar picker
-      this.renderAvatarPicker(ctx, W, H);
-      // difficulty + rules selectors
-      this.renderOptions(ctx, W, H);
-
       this.buttons.play.draw(ctx);
       this.buttons.help.draw(ctx);
       this.buttons.sound.draw(ctx);
       this.buttons.music.draw(ctx);
 
+      // hint
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.font = '600 14px Fredoka, Arial'; ctx.textAlign = 'center';
+      ctx.fillText('Choose your character & rules on the next screen', W / 2, H * 0.78);
       // footer
       ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = '500 13px Fredoka, Arial'; ctx.textAlign = 'center';
       ctx.fillText('You vs 3 AI opponents · Match colour or number · Empty your hand to win', W / 2, H - 18);
 
       if (this.showHelp) this.renderHelp(ctx, W, H);
-    },
-
-    renderAvatarPicker(ctx, W, H) {
-      const n = 8; // show first 8 avatars in a row
-      const y = H * 0.80;
-      const r = clamp(W * 0.03, 22, 38);
-      const gap = r * 2.5;
-      const startX = W / 2 - gap * (n - 1) / 2;
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '600 14px Fredoka, Arial'; ctx.textAlign = 'center';
-      ctx.fillText('CHOOSE YOUR AVATAR', W / 2, y - r - 14);
-      this._avatarRects = [];
-      for (let i = 0; i < n; i++) {
-        const ai = i + 1;
-        const x = startX + gap * i;
-        const sel = CB.App.avatar === ai;
-        const hov = this.avatarHover === ai;
-        const rr = r * (sel ? 1.18 : hov ? 1.08 : 1);
-        D.avatarPod(ctx, { x, y, r: rr, img: CB.Assets.get('avatar_' + ai), active: sel, pulse: this.t });
-        this._avatarRects.push({ x, y, r: rr, ai });
-      }
-    },
-
-    renderOptions(ctx, W, H) {
-      // difficulty segmented control
-      const segs = ['Easy', 'Normal', 'Hard'];
-      const segW = clamp(W * 0.08, 84, 120), segH = 40;
-      const totW = segW * 3;
-      const sx = W / 2 - totW / 2, sy = H * 0.91;
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '600 13px Fredoka, Arial'; ctx.textAlign = 'left';
-      ctx.fillText('DIFFICULTY', sx, sy - 12);
-      this._diffRects = [];
-      for (let i = 0; i < 3; i++) {
-        const x = sx + segW * i;
-        const on = CB.App.difficulty === i;
-        D.roundRectPath(ctx, x + 3, sy, segW - 6, segH, 10);
-        ctx.fillStyle = on ? Colors[['green', 'blue', 'red'][i]] : 'rgba(255,255,255,0.10)'; ctx.fill();
-        ctx.fillStyle = on ? '#fff' : 'rgba(255,255,255,0.7)'; ctx.font = '700 15px Fredoka, Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(segs[i], x + segW / 2, sy + segH / 2 + 1);
-        this._diffRects.push({ x: x + 3, y: sy, w: segW - 6, h: segH, i });
-      }
-      ctx.textBaseline = 'alphabetic';
-      // stacking toggle
-      const tgX = sx + totW + 40, tgY = sy + segH / 2, tgW = 54, tgH = 28;
-      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '600 13px Fredoka, Arial'; ctx.textAlign = 'left';
-      ctx.fillText('STACK +2 / +4', tgX, sy - 12);
-      D.roundRectPath(ctx, tgX, tgY - tgH / 2, tgW, tgH, tgH / 2);
-      ctx.fillStyle = CB.App.stacking ? Colors.green : 'rgba(255,255,255,0.18)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(CB.App.stacking ? tgX + tgW - tgH / 2 : tgX + tgH / 2, tgY, tgH / 2 - 3, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
-      this._stackRect = { x: tgX, y: tgY - tgH / 2, w: tgW, h: tgH };
     },
 
     renderHelp(ctx, W, H) {
@@ -223,17 +172,8 @@
     onPointerDown(x, y) {
       if (this.showHelp) { this.showHelp = false; CB.Audio.play('click'); return; }
       for (const k in this.buttons) { if (this.buttons[k].hit(x, y)) { this.buttons[k]._down = true; } }
-      // avatar pick
-      if (this._avatarRects) for (const a of this._avatarRects) { if (U.dist(x, y, a.x, a.y) <= a.r) { CB.App.avatar = a.ai; CB.Audio.play('click'); CB.App.save(); } }
-      // difficulty
-      if (this._diffRects) for (const d of this._diffRects) { if (x >= d.x && x <= d.x + d.w && y >= d.y && y <= d.y + d.h) { CB.App.difficulty = d.i; CB.Audio.play('click'); CB.App.save(); } }
-      // stacking
-      const s = this._stackRect; if (s && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) { CB.App.stacking = !CB.App.stacking; CB.Audio.play('click'); CB.App.save(); }
     },
-    onPointerMove(x, y) {
-      this.avatarHover = -1;
-      if (this._avatarRects) for (const a of this._avatarRects) { if (U.dist(x, y, a.x, a.y) <= a.r) this.avatarHover = a.ai; }
-    },
+    onPointerMove(x, y) {},
     onPointerUp(x, y) {
       for (const k in this.buttons) { const b = this.buttons[k]; if (b._down) { b._down = false; if (b.hit(x, y) && b.onClick) b.onClick(); } }
     },
@@ -1090,12 +1030,12 @@
   const IntroScene = {
     t: 0, s: 0, defs: null, buttons: {},
     enter(W, H) {
-      this.t = 0; this.s = 0;
+      this.t = 0; this.s = 0; this.avatarHover = -1;
       CB.Audio.startMusic();
-      this.defs = buildMatchDefs();
-      CB.App.match = this.defs; // GameScene will consume this exact line-up
-      this.buttons.start = new D.Button({ label: '▶  START MATCH', color: '#22a657', w: 300, h: 74, onClick: () => { CB.Audio.play('click'); CB.Engine.setScene(GameScene); } });
-      this.buttons.back = new D.Button({ label: '‹ BACK', color: '#1c3b63', w: 120, h: 48, radius: 14, onClick: () => { CB.Audio.play('click'); CB.App.match = null; CB.Engine.setScene(MenuScene); } });
+      this.buttons.start = new D.Button({ label: '▶  START MATCH', color: '#22a657', w: 300, h: 74,
+        onClick: () => { CB.Audio.play('click'); CB.App.match = buildMatchDefs(); CB.Engine.setScene(GameScene); } });
+      this.buttons.back = new D.Button({ label: '‹ BACK', color: '#1c3b63', w: 120, h: 48, radius: 14,
+        onClick: () => { CB.Audio.play('click'); CB.App.match = null; CB.Engine.setScene(MenuScene); } });
       animate(this, { s: 1 }, 0.5, { ease: E.outBack });
       this.onResize(W, H);
     },
@@ -1117,72 +1057,87 @@
 
       // ---- title ----
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = '#ffd75a'; ctx.font = '800 ' + clamp(W * 0.035, 22, 38) + 'px Fredoka, Arial';
+      ctx.fillStyle = '#ffd75a'; ctx.font = '800 ' + clamp(W * 0.032, 20, 34) + 'px Fredoka, Arial';
       ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 10;
-      ctx.fillText('GET READY', W / 2, H * 0.10); ctx.restore();
+      ctx.fillText('MATCH SETUP', W / 2, H * 0.085); ctx.restore();
 
-      // ---- TOP HALF: the line-up ----
-      const topY = H * 0.30;
-      const Rp = clamp(Math.min(W, H) * 0.085, 40, 80) * (0.6 + 0.4 * this.s);
-      const Ro = Rp * 0.6;
-      const you = this.defs[0];
-      // you (left)
-      const youX = W * 0.26;
-      D.avatarPod(ctx, { x: youX, y: topY, r: Rp, img: CB.Assets.get('avatar_' + you.avatar), active: true, pulse: this.t, name: 'YOU' });
-      ctx.fillStyle = '#9fe0ff'; ctx.font = '600 ' + clamp(W * 0.016, 12, 17) + 'px Fredoka, Arial'; ctx.textAlign = 'center';
-      ctx.fillText(['Easy', 'Normal', 'Hard'][CB.App.difficulty] + ' difficulty', youX, topY + Rp + 44);
-      // VS
-      ctx.fillStyle = '#ff5a5a'; ctx.font = '900 ' + clamp(W * 0.05, 30, 64) + 'px Fredoka, Arial Black, Arial';
-      ctx.save(); ctx.translate(W * 0.5, topY + 8); ctx.scale(this.s, this.s);
-      ctx.shadowColor = 'rgba(255,80,80,0.5)'; ctx.shadowBlur = 18; ctx.fillText('VS', 0, 0); ctx.restore();
-      // 3 opponents (right)
-      const oppCx = W * 0.74, gap = Ro * 2.5;
-      for (let i = 0; i < 3; i++) {
-        const x = oppCx + (i - 1) * gap;
-        const p = this.defs[i + 1];
-        D.avatarPod(ctx, { x, y: topY, r: Ro, img: CB.Assets.get('avatar_' + p.avatar), active: false, pulse: this.t, name: p.name });
+      // ===== TOP HALF: character selection =====
+      ctx.fillStyle = '#7fd0ff'; ctx.font = '800 ' + clamp(W * 0.024, 16, 24) + 'px Fredoka, Arial';
+      ctx.fillText('CHOOSE YOUR CHARACTER', W / 2, H * 0.155);
+      // big preview of the currently selected avatar
+      const Rp = clamp(Math.min(W, H) * 0.07, 36, 60) * (0.7 + 0.3 * this.s);
+      D.avatarPod(ctx, { x: W / 2, y: H * 0.25, r: Rp, img: CB.Assets.get('avatar_' + CB.App.avatar), active: true, pulse: this.t });
+      ctx.fillStyle = '#eaf2ff'; ctx.font = '800 ' + clamp(W * 0.016, 13, 18) + 'px Fredoka, Arial';
+      ctx.fillText('YOU', W / 2, H * 0.25 + Rp + 22);
+      // selectable row of all 13 avatars
+      const N = 13, span = Math.min(W * 0.92, 920), step = span / N;
+      const ar = clamp(step * 0.4, 12, 26), startX = W / 2 - step * (N - 1) / 2, ry = H * 0.405;
+      this._avatarRects = [];
+      for (let i = 0; i < N; i++) {
+        const ai = i + 1, x = startX + step * i;
+        const sel = CB.App.avatar === ai, hov = this.avatarHover === ai;
+        const rr = ar * (sel ? 1.22 : hov ? 1.1 : 1);
+        D.avatarPod(ctx, { x, y: ry, r: rr, img: CB.Assets.get('avatar_' + ai), active: sel, pulse: this.t });
+        this._avatarRects.push({ x, y: ry, r: rr, ai });
       }
-      ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '600 ' + clamp(W * 0.015, 11, 16) + 'px Fredoka, Arial';
-      ctx.fillText('3 AI rivals', oppCx, topY + Ro + 46);
 
-      // ---- divider ----
-      const dy = H * 0.485;
+      // ===== divider =====
+      const dy = H * 0.49;
       const grdL = ctx.createLinearGradient(W * 0.1, 0, W * 0.9, 0);
-      grdL.addColorStop(0, 'rgba(255,255,255,0)'); grdL.addColorStop(0.5, 'rgba(255,255,255,0.35)'); grdL.addColorStop(1, 'rgba(255,255,255,0)');
+      grdL.addColorStop(0, 'rgba(255,255,255,0)'); grdL.addColorStop(0.5, 'rgba(255,255,255,0.32)'); grdL.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = grdL; ctx.fillRect(W * 0.1, dy, W * 0.8, 2);
 
-      // ---- BOTTOM HALF: rules ----
-      ctx.fillStyle = '#7fd0ff'; ctx.font = '800 ' + clamp(W * 0.026, 18, 28) + 'px Fredoka, Arial'; ctx.textAlign = 'center';
-      ctx.fillText('HOW TO PLAY', W / 2, dy + 40);
-      const rules = [
-        ['Match', 'Play a card with the same colour, number or symbol as the pile.'],
-        ['Wild / +4', 'Play anytime, then choose the next colour.'],
-        ['+2 · +4 · Skip', 'The next player draws cards and/or loses their turn.'],
-        ['Reverse', 'Flips the direction of play around the table.'],
-        ['BLUFF!', 'On your last card, hit BLUFF in time — or get caught for +2.'],
-        ['Goal', 'Be the first to empty your hand to win the round!'],
-      ];
-      const colX = W * 0.18, valX = W * 0.40;
-      let yy = dy + 80; const lh = clamp((H * 0.5 - 96) / rules.length, 26, 46);
-      ctx.textBaseline = 'middle';
-      for (const [k, v] of rules) {
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#ffd75a'; ctx.font = '800 ' + clamp(W * 0.0175, 13, 19) + 'px Fredoka, Arial';
-        ctx.fillText(k, colX, yy);
-        ctx.fillStyle = '#dfe9f7'; ctx.font = '500 ' + clamp(W * 0.0165, 12, 18) + 'px Fredoka, Arial';
-        ctx.fillText(v, valX, yy);
-        yy += lh;
+      // ===== BOTTOM HALF: settings =====
+      ctx.fillStyle = '#7fd0ff'; ctx.font = '800 ' + clamp(W * 0.024, 16, 24) + 'px Fredoka, Arial'; ctx.textAlign = 'center';
+      ctx.fillText('GAME SETTINGS', W / 2, dy + 44);
+
+      // difficulty segmented control
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '600 14px Fredoka, Arial';
+      ctx.fillText('DIFFICULTY', W / 2, dy + 82);
+      const segs = ['Easy', 'Normal', 'Hard'];
+      const segW = clamp(W * 0.13, 96, 160), segH = 48, totW = segW * 3;
+      const sx = W / 2 - totW / 2, sy = dy + 96;
+      this._diffRects = [];
+      for (let i = 0; i < 3; i++) {
+        const x = sx + segW * i, on = CB.App.difficulty === i;
+        D.roundRectPath(ctx, x + 4, sy, segW - 8, segH, 12);
+        ctx.fillStyle = on ? Colors[['green', 'blue', 'red'][i]] : 'rgba(255,255,255,0.10)'; ctx.fill();
+        if (on) { ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.stroke(); }
+        ctx.fillStyle = on ? '#fff' : 'rgba(255,255,255,0.7)'; ctx.font = '700 17px Fredoka, Arial'; ctx.textBaseline = 'middle';
+        ctx.fillText(segs[i], x + segW / 2, sy + segH / 2 + 1);
+        this._diffRects.push({ x: x + 4, y: sy, w: segW - 8, h: segH, i });
       }
       ctx.textBaseline = 'alphabetic';
 
+      // +2 / +4 stacking toggle
+      const stkY = sy + segH + 60;
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.font = '600 14px Fredoka, Arial'; ctx.textAlign = 'center';
+      ctx.fillText('STACK +2 / +4 CARDS', W / 2, stkY - 26);
+      const tgW = 64, tgH = 32, tgX = W / 2 - tgW / 2, tgY = stkY;
+      D.roundRectPath(ctx, tgX, tgY - tgH / 2, tgW, tgH, tgH / 2);
+      ctx.fillStyle = CB.App.stacking ? Colors.green : 'rgba(255,255,255,0.18)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(CB.App.stacking ? tgX + tgW - tgH / 2 : tgX + tgH / 2, tgY, tgH / 2 - 3, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+      this._stackRect = { x: tgX, y: tgY - tgH / 2, w: tgW, h: tgH };
+      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.font = '500 12px Fredoka, Arial';
+      ctx.fillText(CB.App.stacking ? 'ON — pass the penalty by stacking another draw card' : 'OFF — the next player just draws the penalty', W / 2, stkY + 34);
+
+      // buttons
       this.buttons.start.draw(ctx);
       this.buttons.back.draw(ctx);
-      // gentle glow on start
       const b = this.buttons.start, pz = 0.5 + 0.5 * Math.sin(this.t * 4);
       ctx.save(); ctx.globalAlpha = 0.35 * pz; ctx.strokeStyle = '#3ee07a'; ctx.lineWidth = 3;
       D.roundRectPath(ctx, b.x - b.w / 2 - 5, b.y - b.h / 2 - 5, b.w + 10, b.h + 10, 22); ctx.stroke(); ctx.restore();
     },
-    onPointerDown(x, y) { for (const k in this.buttons) if (this.buttons[k].hit(x, y)) this.buttons[k]._down = true; },
+    onPointerDown(x, y) {
+      for (const k in this.buttons) if (this.buttons[k].hit(x, y)) this.buttons[k]._down = true;
+      if (this._avatarRects) for (const a of this._avatarRects) { if (U.dist(x, y, a.x, a.y) <= a.r + 3) { CB.App.avatar = a.ai; CB.Audio.play('click'); CB.App.save(); } }
+      if (this._diffRects) for (const d of this._diffRects) { if (x >= d.x && x <= d.x + d.w && y >= d.y && y <= d.y + d.h) { CB.App.difficulty = d.i; CB.Audio.play('click'); CB.App.save(); } }
+      const s = this._stackRect; if (s && x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) { CB.App.stacking = !CB.App.stacking; CB.Audio.play('click'); CB.App.save(); }
+    },
+    onPointerMove(x, y) {
+      this.avatarHover = -1;
+      if (this._avatarRects) for (const a of this._avatarRects) { if (U.dist(x, y, a.x, a.y) <= a.r) this.avatarHover = a.ai; }
+    },
     onPointerUp(x, y) { for (const k in this.buttons) { const b = this.buttons[k]; if (b._down) { b._down = false; if (b.hit(x, y) && b.onClick) b.onClick(); } } },
   };
 
