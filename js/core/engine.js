@@ -136,9 +136,10 @@
         if (this.paused) return;
         if (dt > 0.05) dt = 0.05; // clamp big frame gaps
         this.time += dt;
-        CB.Tweens.update(dt);
-        this.fxBack.update(dt);
-        this.fx.update(dt);
+        const ts = (this.scene && typeof this.scene.timeScale === 'number') ? this.scene.timeScale : 1;
+        CB.Tweens.update(dt * ts);
+        this.fxBack.update(dt * ts);
+        this.fx.update(dt * ts);
         if (this.scene && this.scene.update) this.scene.update(dt, this.W, this.H);
         this.render();
         Input.endFrame();

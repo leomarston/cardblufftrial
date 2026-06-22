@@ -222,13 +222,21 @@
       this.game.deal(7);
 
       // buttons
-      this.buttons.menu = new D.Button({ label: '☰', color: '#1c3b63', w: 50, h: 50, radius: 14, font: '700 24px Arial', onClick: () => this.confirmQuit() });
-      this.buttons.sound = new D.Button({ label: CB.App.sound ? '🔊' : '🔈', color: '#1c3b63', w: 50, h: 50, radius: 14, font: '700 22px Arial', onClick: () => { CB.App.sound = !CB.App.sound; CB.Audio.setSfx(CB.App.sound); this.buttons.sound.label = CB.App.sound ? '🔊' : '🔈'; CB.App.save(); } });
+      this.timeScale = 1;
+      this.pause = { open: false, view: 'main', s: 0 };
+      this.buttons.menu = new D.Button({ label: '☰', color: '#1c3b63', w: 50, h: 50, radius: 14, font: '700 24px Arial', onClick: () => this.openPause() });
       this.buttons.draw = new D.Button({ label: 'DRAW', color: '#22a657', w: 150, h: 60, visible: false, onClick: () => this.humanDraw() });
       this.buttons.bluff = new D.Button({ label: 'BLUFF!', color: '#e2a200', w: 150, h: 60, visible: false, onClick: () => this.humanCallBluff() });
       this.buttons.pass = new D.Button({ label: 'PASS', color: '#7a5cff', w: 130, h: 54, visible: false, onClick: () => this.humanPass() });
       this.buttons.again = new D.Button({ label: '▶  PLAY AGAIN', color: '#22a657', w: 280, h: 70, visible: false, onClick: () => this.restart() });
-      this.buttons.toMenu = new D.Button({ label: 'MAIN MENU', color: '#1d63b8', w: 280, h: 60, visible: false, onClick: () => { CB.Audio.play('click'); CB.Engine.setScene(MenuScene); } });
+      this.buttons.toMenu = new D.Button({ label: 'MAIN MENU', color: '#1d63b8', w: 280, h: 60, visible: false, onClick: () => { CB.Audio.play('click'); CB.App.match = null; CB.Engine.setScene(MenuScene); } });
+      // pause-popup buttons
+      this.pauseBtns = {
+        cont: new D.Button({ label: '▶  CONTINUE', color: '#22a657', w: 264, h: 60, onClick: () => this.closePause() }),
+        settings: new D.Button({ label: '⚙  SETTINGS', color: '#1d63b8', w: 264, h: 60, onClick: () => { this.pause.view = 'settings'; CB.Audio.play('click'); } }),
+        quit: new D.Button({ label: 'MAIN MENU', color: '#9c3030', w: 264, h: 60, onClick: () => { CB.Audio.play('click'); CB.App.match = null; CB.Engine.setScene(MenuScene); } }),
+        back: new D.Button({ label: '‹ BACK', color: '#1c3b63', w: 170, h: 52, radius: 14, onClick: () => { this.pause.view = 'main'; CB.Audio.play('click'); } }),
+      };
 
       this.onResize(W, H);
       // create sprites for all hands at draw pile and play deal animation
@@ -263,7 +271,6 @@
       };
       // top-corner HUD buttons
       this.buttons.menu.x = 34; this.buttons.menu.y = 34;
-      this.buttons.sound.x = W - 34; this.buttons.sound.y = 34;
       // right-hand action column
       const colX = W - RC * 0.5;
       const baseY = this.geo.seats[0].cy;
@@ -688,7 +695,6 @@
       CB.Engine.fx.clear(); CB.Engine.fxBack.clear();
       this.enter(CB.Engine.W, CB.Engine.H);
     },
-    confirmQuit() { CB.Audio.play('click'); CB.Engine.setScene(MenuScene); },
 
     async showResult() {
       this.busy = true;
@@ -708,6 +714,14 @@
     /* ----------------------------- update ----------------------------- */
     update(dt, W, H) {
       this.t += dt;
+      // pause popup: animate panel, freeze the game (timeScale 0)
+      const pt = this.pause.open ? 1 : 0;
+      this.pause.s += (pt - this.pause.s) * Math.min(1, dt * 16);
+      this.timeScale = this.pause.open ? 0 : 1;
+      if (this.pause.open) {
+        for (const k in this.pauseBtns) { const b = this.pauseBtns[k]; b.update(dt, b.hit(CB.Input.x, CB.Input.y)); }
+        return;
+      }
       // shake decay
       if (this.shake.mag > 0.05) {
         this.shake.x = (Math.random() * 2 - 1) * this.shake.mag;
@@ -825,6 +839,48 @@
 
       // result overlay
       if (this.result && this.result.panelS != null) this.renderResult(ctx, W, H);
+
+      // pause popup (on top of everything)
+      if (this.pause.s > 0.001) this.renderPause(ctx, W, H);
+    },
+
+    openPause() { if (this.result) return; this.pause.open = true; this.pause.view = 'main'; CB.Audio.play('click'); },
+    closePause() { this.pause.open = false; CB.Audio.play('click'); },
+
+    drawToggle(ctx, label, on, cx, y) {
+      const rowW = 260;
+      ctx.fillStyle = '#dfe9f7'; ctx.font = '700 18px Fredoka, Arial'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, cx - rowW / 2 + 6, y);
+      const tgW = 64, tgH = 32, tgX = cx + rowW / 2 - tgW, tgY = y;
+      D.roundRectPath(ctx, tgX, tgY - tgH / 2, tgW, tgH, tgH / 2);
+      ctx.fillStyle = on ? Colors.green : 'rgba(255,255,255,0.18)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(on ? tgX + tgW - tgH / 2 : tgX + tgH / 2, tgY, tgH / 2 - 3, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.textBaseline = 'alphabetic';
+      return { x: cx - rowW / 2, y: y - 24, w: rowW, h: 48 };
+    },
+
+    renderPause(ctx, W, H) {
+      const s = this.pause.s;
+      ctx.fillStyle = 'rgba(4,10,20,' + (0.74 * s) + ')'; ctx.fillRect(0, 0, W, H);
+      const settings = this.pause.view === 'settings';
+      const pw = clamp(W * 0.62, 300, 430), ph = settings ? 304 : 328;
+      const px = W / 2 - pw / 2, py = H / 2 - ph / 2;
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(s, s); ctx.translate(-W / 2, -H / 2);
+      D.panel(ctx, px, py, pw, ph, 24);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      if (settings) {
+        ctx.fillStyle = '#ffd75a'; ctx.font = '800 28px Fredoka, Arial';
+        ctx.fillText('SETTINGS', W / 2, py + 52);
+        this._pauseFxRect = this.drawToggle(ctx, 'FX', CB.App.sound, W / 2, py + 116);
+        this._pauseSoundRect = this.drawToggle(ctx, 'SOUND', CB.App.music, W / 2, py + 174);
+        this.pauseBtns.back.x = W / 2; this.pauseBtns.back.y = py + ph - 44; this.pauseBtns.back.draw(ctx);
+      } else {
+        ctx.fillStyle = '#ffd75a'; ctx.font = '800 32px Fredoka, Arial';
+        ctx.fillText('PAUSED', W / 2, py + 60);
+        let by = py + 116;
+        for (const k of ['cont', 'settings', 'quit']) { const b = this.pauseBtns[k]; b.x = W / 2; b.y = by; b.draw(ctx); by += 72; }
+      }
+      ctx.restore();
     },
 
     renderCenter(ctx) {
@@ -913,7 +969,7 @@
     },
 
     renderHUD(ctx, W, H) {
-      this.buttons.menu.draw(ctx); this.buttons.sound.draw(ctx);
+      this.buttons.menu.draw(ctx);
       // turn banner — centred just above the player's hand
       if (!this.result && !this.busy && this.human) {
         const bx = this.geo.seats[0].cx, by = this.geo.seats[0].cy - this.geo.cardH * 0.96;
@@ -975,6 +1031,18 @@
 
     /* ----------------------------- input ------------------------------ */
     onPointerDown(x, y) {
+      // pause popup takes priority over everything
+      if (this.pause.open) {
+        if (this.pause.view === 'settings') {
+          if (this.pauseBtns.back.hit(x, y)) this.pauseBtns.back._down = true;
+          const f = this._pauseFxRect, sd = this._pauseSoundRect;
+          if (f && x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h) { CB.App.sound = !CB.App.sound; CB.Audio.setSfx(CB.App.sound); CB.App.save(); CB.Audio.play('click'); }
+          else if (sd && x >= sd.x && x <= sd.x + sd.w && y >= sd.y && y <= sd.y + sd.h) { CB.App.music = !CB.App.music; CB.Audio.setMusic(CB.App.music); CB.App.save(); CB.Audio.play('click'); }
+        } else {
+          for (const k of ['cont', 'settings', 'quit']) if (this.pauseBtns[k].hit(x, y)) this.pauseBtns[k]._down = true;
+        }
+        return;
+      }
       // result buttons
       if (this.result && this.result.panelS > 0.5) {
         for (const k of ['again', 'toMenu']) if (this.buttons[k].hit(x, y)) this.buttons[k]._down = true;
@@ -987,7 +1055,7 @@
         return;
       }
       // hud buttons
-      for (const k of ['menu', 'sound', 'draw', 'bluff', 'pass']) if (this.buttons[k].visible && this.buttons[k].hit(x, y)) this.buttons[k]._down = true;
+      for (const k of ['menu', 'draw', 'bluff', 'pass']) if (this.buttons[k].visible && this.buttons[k].hit(x, y)) this.buttons[k]._down = true;
       // catch a vulnerable opponent
       for (const c of this.catchTargets.slice()) {
         const av = this.geo.seats[c.player].av;
@@ -1010,6 +1078,7 @@
       if (this.colorPick) { this.colorPick.hover = D.colorWheelHit(x, y, this.colorPick.cx, this.colorPick.cy, this.colorPick.R); }
     },
     onPointerUp(x, y) {
+      for (const k in this.pauseBtns) { const b = this.pauseBtns[k]; if (b._down) { b._down = false; if (b.hit(x, y) && b.onClick) b.onClick(); } }
       for (const k in this.buttons) { const b = this.buttons[k]; if (b._down) { b._down = false; if (b.visible && b.hit(x, y) && b.onClick) b.onClick(); } }
     },
   };
